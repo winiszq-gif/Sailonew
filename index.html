@@ -613,30 +613,37 @@ function drawChart(data, metric){
     grid+line+dots+'</svg><div class="chart-axnote">'+note+'</div></div>';
 }
 function raceWindStats(){
-  var sum=WIND_CATS.map(function(){return 0;}), cnt=WIND_CATS.map(function(){return 0;});
+  var sum=WIND_CATS.map(function(){return 0;}), cnt=WIND_CATS.map(function(){return 0;}), hadRaces=false;
   state.regattas.forEach(function(reg){
+    var fleet=reg.fleetSize;
     reg.races.forEach(function(r){
       if(r.code) return;
       if(!isNum(r.position)||r.position<=0) return;
       var wc=windCat(r.windKnots); if(!wc) return;
-      var i=WIND_CATS.indexOf(wc); sum[i]+=r.position; cnt[i]+=1;
+      hadRaces=true;
+      if(!isNum(fleet)||fleet<=0) return; // need fleet size for % stawki
+      var i=WIND_CATS.indexOf(wc); sum[i]+=r.position/fleet*100; cnt[i]+=1;
     });
   });
-  return {sum:sum, cnt:cnt};
+  return {sum:sum, cnt:cnt, hadRaces:hadRaces};
 }
 function raceWindBlock(){
   var st=raceWindStats();
-  if(!st.cnt.some(function(c){return c>0;})) return '';
+  var any=st.cnt.some(function(c){return c>0;});
+  if(!any){
+    if(st.hadRaces) return '<div class="wxstats"><div class="wxstats-subhead">Procent stawki wg siły wiatru</div><div class="wxstats-empty">Uzupełnij „Liczbę łódek w flocie" w regatach, aby policzyć % stawki.</div></div>';
+    return '';
+  }
   var maxCnt=Math.max.apply(null, st.cnt.concat([1]));
   var rows=WIND_CATS.map(function(c,i){
     if(st.cnt[i]===0) return '';
     var avg=st.sum[i]/st.cnt[i], pct=Math.round(st.cnt[i]/maxCnt*100);
     return '<div class="wxbar-row"><span class="wxbar-name"><span class="gsw" style="background:'+c[3]+'"></span>'+c[0]+'</span>'+
       '<div class="wxbar-track"><div class="wxbar-fill" style="width:'+pct+'%;background:'+c[3]+'"></div></div>'+
-      '<span class="wxbar-val mono">śr. '+(Math.round(avg*10)/10).toString().replace(".",",")+'<span class="wxbar-sub"> · '+st.cnt[i]+' wyś.</span></span></div>';
+      '<span class="wxbar-val mono">'+Math.round(avg)+'%<span class="wxbar-sub"> · '+st.cnt[i]+' wyś.</span></span></div>';
   }).join("");
-  return '<div class="wxstats"><div class="wxstats-subhead">Średnie miejsce wg siły wiatru</div><div class="wxbars">'+rows+'</div>'+
-    '<div class="wxstats-note">Słupek = liczba wyścigów w danym wietrze; liczba = średnie miejsce.</div></div>';
+  return '<div class="wxstats"><div class="wxstats-subhead">Procent stawki wg siły wiatru</div><div class="wxbars">'+rows+'</div>'+
+    '<div class="wxstats-note">Słupek = liczba wyścigów w danym wietrze; liczba = średni % stawki (mniej = lepiej).</div></div>';
 }
 function viewProgres(){
   var data=progData();
