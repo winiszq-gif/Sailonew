@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F2A36">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dziennik Regat">
+<title>Dziennik Regat</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;450;500;600&display=swap');
+
+:root{
+  --paper:#E9EFF1; --panel:#FFFFFF; --ink:#0F2A36; --ink-soft:#516A75;
+  --hair:#CBDBE0; --sea:#0F6E7C; --flag:#E4562B; --flag-soft:#FBE7DE;
+  --gold:#B6862C; --gold-soft:#F6ECD4;
+  --hero-bg:#0F2A36; --hero-fg:#FFFFFF;
+  --bar:rgba(233,239,241,.86); --tabbar:rgba(255,255,255,.94);
+  --tint:#EEF3F4; --grid:rgba(15,110,124,.05);
+}
+html.dark{
+  --paper:#0E1B22; --panel:#16262F; --ink:#FFFFFF; --ink-soft:#B7CAD2;
+  --hair:#2A3E48; --sea:#4FB3C4; --flag:#EF6A41; --flag-soft:#3A241C;
+  --gold:#D6AB52; --gold-soft:#2C2718;
+  --hero-bg:#0A1418; --hero-fg:#F2F6F7;
+  --bar:rgba(12,22,28,.86); --tabbar:rgba(20,34,42,.96);
+  --tint:#1E2F38; --grid:rgba(255,255,255,.035);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0; background:var(--paper);}
+.app{
+  min-height:100vh; background:
+    linear-gradient(var(--paper),var(--paper)),
+    repeating-linear-gradient(0deg,transparent 0 39px,var(--grid) 39px 40px);
+  color:var(--ink); font-family:'Inter',system-ui,-apple-system,sans-serif; font-weight:450;
+  max-width:560px; margin:0 auto; position:relative;
+}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums;}
+
+.topbar{position:sticky; top:0; z-index:20; display:flex; align-items:center;
+  justify-content:space-between; padding:calc(14px + env(safe-area-inset-top)) 16px 14px;
+  background:var(--bar); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--hair);}
+.brand{display:flex; align-items:center; gap:10px;}
+.brand-txt{display:flex; flex-direction:column; line-height:1;}
+.brand-name{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:17px; letter-spacing:-.01em;}
+.brand-sub{font-size:10.5px; text-transform:uppercase; letter-spacing:.18em; color:var(--sea); margin-top:3px;}
+
+.stage{padding:16px 16px calc(98px + env(safe-area-inset-bottom));}
+.view{display:flex; flex-direction:column;}
+
+.list-head{display:flex; align-items:baseline; gap:8px; margin:6px 2px 14px;}
+.list-title{font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:13px;
+  text-transform:uppercase; letter-spacing:.16em; color:var(--ink-soft);}
+.list-count{margin-left:auto; font-size:13px; color:var(--sea); font-weight:600;}
+.cards{display:flex; flex-direction:column; gap:12px;}
+
+.card{display:flex; align-items:stretch; gap:12px; text-align:left; width:100%;
+  background:var(--panel); border:1px solid var(--hair); border-radius:14px;
+  padding:15px 15px 13px; cursor:pointer; transition:transform .12s ease, box-shadow .12s ease;
+  box-shadow:0 1px 0 rgba(15,42,54,.03); font-family:inherit; color:var(--ink);}
+.card:active{transform:translateY(1px);}
+.card-body{flex:1; min-width:0;}
+.card-name{font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:18px; letter-spacing:-.01em; margin:0 0 3px;}
+.card-meta{font-size:12.5px; color:var(--ink-soft); margin:0 0 10px;}
+.card-pin{color:var(--sea);}
+.ladder{display:flex; flex-wrap:wrap; gap:5px;}
+.rung{min-width:26px; height:26px; padding:0 5px; display:inline-flex; align-items:center; justify-content:center;
+  font-size:12.5px; font-weight:600; border-radius:7px; background:var(--tint); color:var(--ink); border:1px solid var(--hair);}
+.rung-podium{background:var(--gold-soft); color:var(--gold); border-color:#E7D3A2;}
+.rung-code{background:var(--flag-soft); color:var(--flag); border-color:#F4C9B8; font-size:10.5px;}
+.rung.more,.rung.empty-rung{background:transparent; border:1px dashed var(--hair); color:var(--ink-soft); font-family:'Inter',sans-serif; font-weight:500;}
+.rung.empty-rung{width:auto; padding:0 10px; font-size:11.5px;}
+.card-score{display:flex; flex-direction:column; align-items:center; justify-content:center; padding-left:12px; border-left:1px solid var(--hair); min-width:64px;}
+.card-pts{font-size:30px; font-weight:600; line-height:1; color:var(--flag);}
+.card-pts-lab{font-size:10px; text-transform:uppercase; letter-spacing:.14em; color:var(--ink-soft); margin-top:4px;}
+
+.detail-head{display:flex; align-items:center; justify-content:space-between; margin:2px 0 14px;}
+.back{background:none; border:none; color:var(--sea); font-size:14px; font-weight:600; cursor:pointer; padding:6px 2px; font-family:inherit;}
+.link-btn{background:none; border:none; color:var(--ink-soft); font-size:13px; font-weight:600; cursor:pointer; padding:6px 2px; font-family:inherit;}
+.detail-hero{background:var(--hero-bg); color:var(--hero-fg); border-radius:16px; padding:20px 18px 18px; margin-bottom:18px; box-shadow:0 14px 30px -18px rgba(15,42,54,.6);}
+.d-name{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:25px; letter-spacing:-.02em; margin:0 0 6px; line-height:1.1;}
+.d-meta{display:flex; align-items:center; flex-wrap:wrap; gap:7px; margin:0; font-size:13px; color:#9FBCC6;}
+.dot{width:3px; height:3px; border-radius:50%; background:#5C7E8A; display:inline-block;}
+.gps-link{display:flex; align-items:center; gap:9px; margin-top:14px; text-decoration:none; font-size:12.5px; color:#B7CED6;
+  background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14); border-radius:10px; padding:9px 12px;}
+.gps-pin{color:var(--flag); font-size:14px;}
+.gps-open{margin-left:auto; color:#7fa6b2; font-size:11px; white-space:nowrap;}
+.score{display:flex; align-items:flex-end; gap:16px; margin-top:16px; padding-top:16px; border-top:1px solid rgba(255,255,255,.12);}
+.score-cell{display:flex; flex-direction:column;}
+.score-num{font-size:46px; font-weight:600; line-height:.9; color:var(--flag);}
+.score-lab{font-size:11px; text-transform:uppercase; letter-spacing:.16em; color:#9FBCC6; margin-top:6px;}
+.score-sub{display:flex; flex-direction:column; gap:3px; font-size:12.5px; color:#B7CED6; padding-bottom:4px;}
+.score-sub .drop{color:var(--gold);}
+
+.races{display:flex; flex-direction:column; gap:12px;}
+.race{background:var(--panel); border:1px solid var(--hair); border-radius:14px; padding:14px;}
+.race-top{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;}
+.race-no{font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.14em; color:var(--sea);}
+.race-left{display:flex; align-items:baseline; gap:8px;}
+.race-date{font-size:11px; color:var(--ink-soft);}
+.race-sec{font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.16em; color:var(--ink-soft); margin:6px 2px -2px;}
+.rbadge{display:inline-flex; align-items:center; font-size:10.5px; font-weight:600; color:var(--sea); background:var(--tint); border-radius:5px; padding:2px 7px; letter-spacing:.03em;}
+.gsw{display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; vertical-align:middle; border:1px solid rgba(0,0,0,.18); flex-shrink:0;}
+.chip.grp{display:inline-flex; align-items:center;}
+.rbadge.mult{background:transparent; border:1px solid var(--hair); color:var(--ink-soft);}
+.del{background:none; border:none; color:var(--ink-soft); font-size:12px; cursor:pointer; font-family:inherit; padding:2px 4px; opacity:.7;}
+.race-actions{display:flex; gap:4px;}
+.del.edit{color:var(--sea); opacity:.85;}
+.del.edit:hover{opacity:1;}
+.race-main{display:flex; align-items:center; gap:16px;}
+.pos{display:flex; flex-direction:column; align-items:center; justify-content:center; width:70px; height:70px; border-radius:12px; background:var(--tint); border:1px solid var(--hair); flex-shrink:0;}
+.pos-podium{background:var(--gold-soft); border-color:#E7D3A2;}
+.pos-code{background:var(--flag-soft); border-color:#F4C9B8;}
+.pos-code-txt{font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:600; line-height:1; color:var(--flag);}
+.pos-num{font-size:34px; font-weight:600; line-height:1; color:var(--ink);}
+.pos-podium .pos-num{color:var(--gold);}
+.pos-cap{font-size:9.5px; text-transform:uppercase; letter-spacing:.1em; color:var(--ink-soft); margin-top:4px;}
+.race-wind{display:flex; align-items:center; gap:12px;}
+.wind-read{display:flex; flex-direction:column; gap:2px;}
+.wind-kn{font-size:22px; font-weight:600; color:var(--ink);}
+.wind-kn i{font-size:12px; font-style:normal; color:var(--ink-soft); margin-left:3px; font-family:'Inter',sans-serif;}
+.wind-dir{font-size:12px; color:var(--ink-soft);}
+.race-foot{margin-top:12px; padding-top:11px; border-top:1px dashed var(--hair);}
+.tag{display:inline-block; font-size:11.5px; font-weight:600; color:var(--sea); background:var(--tint); border-radius:6px; padding:3px 9px; margin-bottom:7px;}
+.race-notes{margin:0; font-size:13.5px; line-height:1.5; color:var(--ink-soft); white-space:pre-wrap;}
+
+/* training cards */
+.t-card .card-body{display:flex; flex-direction:column; gap:7px;}
+.t-top{display:flex; align-items:baseline; gap:10px;}
+.t-date{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:17px; color:var(--ink);}
+.t-loc{font-size:12.5px; color:var(--ink-soft);}
+.t-notes{margin:0; font-size:13.5px; line-height:1.5; color:var(--ink-soft); white-space:pre-wrap;
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;}
+.t-foot{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+.t-foot .tag{margin-bottom:0;}
+.t-wind{font-size:12.5px; color:var(--sea); font-weight:600;}
+.wxstats{background:var(--panel); border:1px solid var(--hair); border-radius:14px; padding:15px 15px 12px; margin-bottom:14px;}
+.wxstats-head{display:flex; align-items:baseline; gap:8px; margin-bottom:12px;}
+.wxstats-total{font-size:30px; font-weight:600; line-height:1; color:var(--flag);}
+.wxstats-lab{font-size:11px; text-transform:uppercase; letter-spacing:.14em; color:var(--ink-soft);}
+.wxbars{display:flex; flex-direction:column; gap:8px;}
+.wxbar-row{display:flex; align-items:center; gap:10px;}
+.wxbar-name{flex:0 0 108px; font-size:12.5px; color:var(--ink); display:inline-flex; align-items:center;}
+.wxbar-track{flex:1; height:10px; background:var(--tint); border-radius:6px; overflow:hidden;}
+.wxbar-fill{height:100%; border-radius:6px; min-width:2px; transition:width .3s ease;}
+.wxbar-val{flex:0 0 auto; font-size:12px; color:var(--ink-soft); min-width:44px; text-align:right;}
+.wxstats-note{margin-top:10px; font-size:11.5px; color:var(--ink-soft);}
+.wxstats-empty{font-size:13px; color:var(--ink-soft); text-align:center; padding:6px 4px;}
+.wxstats-sub{font-size:12px; color:var(--ink-soft); margin:-6px 0 12px;}
+.wxstats-subhead{font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.14em; color:var(--ink-soft); margin-bottom:11px;}
+.wxbar-sub{color:var(--ink-soft); font-weight:400;}
+
+/* compass */
+.compass .cmp-ring,.dial .cmp-ring{fill:#F4F8F9; stroke:#C9D8DD; stroke-width:2.5;}
+.compass .cmp-tick,.dial .cmp-tick{stroke:#C9D8DD; stroke-width:2;}
+.compass .cmp-n,.dial .cmp-n{fill:#516A75; font-size:15px; font-weight:700; text-anchor:middle; font-family:'IBM Plex Mono',monospace;}
+.dial .cmp-l{fill:#516A75; font-size:11px; font-weight:600; text-anchor:middle; font-family:'IBM Plex Mono',monospace;}
+.compass .cmp-arrow,.dial .cmp-arrow{fill:#E4562B;}
+.compass .cmp-tail,.dial .cmp-tail{stroke:#0F2A36; stroke-width:3; stroke-linecap:round; opacity:.35;}
+.compass .cmp-hub,.dial .cmp-hub{fill:#0F2A36;}
+
+/* interactive dial */
+.dial-host{display:flex; justify-content:center;}
+.dial-wrap{display:flex; flex-direction:column; align-items:center; gap:9px;}
+.dial{width:168px; height:168px; touch-action:none; cursor:grab; user-select:none;}
+.dial:active{cursor:grabbing;}
+.dial .cmp-needle{cursor:grab;}
+.dial-label{font-family:'IBM Plex Mono',monospace; font-size:13px; color:var(--ink); font-weight:600;}
+.dial-clear{background:none; border:none; color:var(--ink-soft); font-size:12px; cursor:pointer; font-family:inherit; text-decoration:underline;}
+
+.empty{text-align:center; padding:40px 20px; color:var(--ink-soft);}
+.empty-home{display:flex; flex-direction:column; align-items:center; gap:12px; padding-top:48px;}
+.empty-t{font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:18px; color:var(--ink); margin:6px 0 0;}
+.empty-s{font-size:14px; line-height:1.5; max-width:280px; margin:0;}
+.empty-home .btn{margin-top:8px;}
+
+.btn{font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:15px; border-radius:11px; border:1px solid transparent; cursor:pointer; padding:13px 18px; transition:filter .12s ease, transform .1s ease;}
+.btn:active{transform:translateY(1px);}
+.btn-primary{background:var(--flag); color:#fff;}
+.btn-primary:disabled{opacity:.4; cursor:not-allowed;}
+.btn-ghost{background:transparent; border-color:var(--hair); color:var(--ink);}
+.btn-sm{padding:9px 13px; font-size:13.5px; border-radius:9px;}
+.btn-block{width:100%; margin-top:8px;}
+.danger{color:var(--flag); border-color:var(--flag-soft);}
+.del-full{width:100%; margin-top:2px; background:transparent; border:1px solid var(--flag-soft); color:var(--flag);}
+.sticky-add{position:sticky; bottom:calc(14px + env(safe-area-inset-bottom)); margin-top:16px; box-shadow:0 10px 24px -12px rgba(228,86,43,.7);}
+.icon-btn{background:none; border:none; font-size:16px; color:var(--ink-soft); cursor:pointer; padding:6px;}
+.top-actions{display:flex; align-items:center; gap:6px;}
+.top-gear{font-size:19px; line-height:1;}
+.settings-info{margin:0; font-size:13.5px; line-height:1.5; color:var(--ink-soft);}
+.settings-stat{font-size:13px; color:var(--sea); font-weight:600; padding:2px 0 4px;}
+
+/* bottom tabs */
+.tabbar{position:fixed; bottom:0; left:0; right:0; max-width:560px; margin:0 auto; display:flex;
+  background:var(--tabbar); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  border-top:1px solid var(--hair); padding-bottom:env(safe-area-inset-bottom); z-index:30;}
+.tab{flex:1; background:none; border:none; padding:11px 0 11px; font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:12px;
+  color:var(--ink-soft); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px;}
+.tab-ic{font-size:18px; line-height:1;}
+.tab-on{color:var(--flag);}
+
+.scrim{position:fixed; inset:0; background:rgba(15,42,54,.42); backdrop-filter:blur(2px); display:flex; align-items:flex-end; justify-content:center; z-index:50; animation:fade .18s ease;}
+.sheet{background:var(--paper); width:100%; max-width:560px; border-radius:20px 20px 0 0; max-height:92vh; overflow-y:auto;
+  padding:8px 18px calc(26px + env(safe-area-inset-bottom)); animation:rise .24s cubic-bezier(.2,.8,.2,1);}
+.sheet-grip{width:38px; height:4px; border-radius:3px; background:var(--hair); margin:6px auto 8px;}
+.sheet-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;}
+.sheet-title{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:20px; margin:0; letter-spacing:-.01em;}
+.sheet-body{display:flex; flex-direction:column; gap:14px;}
+@keyframes rise{from{transform:translateY(100%);}to{transform:translateY(0);}}
+@keyframes fade{from{opacity:0;}to{opacity:1;}}
+
+.field{display:flex; flex-direction:column; gap:6px;}
+.field-label{font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.1em; color:var(--ink-soft);}
+.row{display:flex; gap:12px;}
+.row .field{flex:1;}
+.input{font-family:'Inter',sans-serif; font-size:16px; color:var(--ink); background:var(--panel); border:1px solid var(--hair);
+  border-radius:10px; padding:12px 13px; width:100%; outline:none; transition:border-color .12s ease, box-shadow .12s ease;}
+.input:focus{border-color:var(--sea); box-shadow:0 0 0 3px rgba(15,110,124,.14);}
+.input.mono{font-family:'IBM Plex Mono',monospace;}
+.textarea{resize:vertical; line-height:1.5; font-family:'Inter',sans-serif;}
+
+.chips{display:flex; flex-wrap:wrap; gap:8px;}
+.chip{font-family:'Inter',sans-serif; font-size:13.5px; font-weight:500; color:var(--ink); background:var(--panel); border:1px solid var(--hair); border-radius:20px; padding:8px 14px; cursor:pointer;}
+.chip-on{background:var(--sea); color:#fff; border-color:var(--sea);}
+.codes .chip{font-family:'IBM Plex Mono',monospace; font-weight:600; letter-spacing:.02em;}
+.codes .chip-on{background:var(--flag); border-color:var(--flag);}
+.input-off{opacity:.45; background:var(--tint);}
+
+/* map */
+.reg-map{height:210px; border-radius:12px; overflow:hidden; border:1px solid var(--hair); background:var(--tint);}
+.leaflet-container{height:100%; font-family:'Inter',sans-serif;}
+.map-fallback{display:flex; align-items:center; justify-content:center; height:100%; padding:16px; font-size:13px; color:var(--ink-soft); text-align:center;}
+.map-tools{display:flex; align-items:center; gap:12px; margin-top:9px;}
+.pin{background:var(--flag); border:3px solid #fff; border-radius:50%; box-shadow:0 2px 6px rgba(0,0,0,.4);}
+
+.geo-hint{display:block; font-size:12px; color:var(--ink-soft); margin-top:7px;}
+
+/* progres */
+.seg{display:flex; background:var(--tint); border:1px solid var(--hair); border-radius:10px; padding:3px; margin-bottom:14px;}
+.seg-btn{flex:1; background:none; border:none; padding:9px 0; font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:13px; color:var(--ink-soft); border-radius:8px; cursor:pointer;}
+.seg-on{background:var(--panel); color:var(--ink); box-shadow:0 1px 3px rgba(15,42,54,.12);}
+.chart-wrap{background:var(--panel); border:1px solid var(--hair); border-radius:14px; padding:14px 12px 8px; margin-bottom:16px;}
+.chart{width:100%; height:auto; display:block;}
+.chart-grid{stroke:var(--hair); stroke-width:1; stroke-dasharray:3 3;}
+.chart-axis{stroke:var(--hair); stroke-width:1.5;}
+.chart-line{fill:none; stroke:var(--flag); stroke-width:2.4; stroke-linejoin:round; stroke-linecap:round;}
+.chart-dot{fill:var(--flag); stroke:#fff; stroke-width:1.5;}
+.chart-val{fill:var(--ink-soft); font-size:9px; text-anchor:middle; font-family:'IBM Plex Mono',monospace;}
+.chart-ylabel{fill:var(--ink-soft); font-size:9px; text-anchor:end; font-family:'IBM Plex Mono',monospace;}
+.chart-xlabel{fill:var(--ink-soft); font-size:9px; text-anchor:middle; font-family:'IBM Plex Mono',monospace;}
+.chart-axnote{font-size:10.5px; color:var(--ink-soft); text-align:center; margin-top:2px;}
+.chart-note{padding:26px 12px; text-align:center; color:var(--ink-soft); font-size:13px;}
+.prog-detail{margin:0; font-size:12px; color:var(--ink-soft);}
+.tab-svg{display:block;}
+
+/* final place */
+.final-row,.final-add{display:flex; align-items:center; gap:10px; width:100%; margin-top:14px; cursor:pointer;
+  background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14); border-radius:10px; padding:11px 13px; font-family:inherit; text-align:left;}
+.final-add{justify-content:center; color:#B7CED6; font-weight:600; font-size:13px; font-family:'Space Grotesk',sans-serif;}
+.final-lab{font-size:11px; text-transform:uppercase; letter-spacing:.14em; color:#9FBCC6;}
+.final-val{margin-left:auto; color:#fff; font-size:20px; font-weight:600; line-height:1;}
+.final-val i{font-style:normal; font-size:12px; color:#9FBCC6; margin-left:2px; font-weight:500;}
+.final-edit{color:#7fa6b2; font-size:11px;}
+
+@media (prefers-reduced-motion: reduce){ *{animation:none !important; transition:none !important;} }
+</style>
+</head>
+<body>
+<div id="root" class="app"></div>
+<script>
+(function(){
+"use strict";
+
+// ── persistence (v2: regattas + trainings) ─────────────────────
+var K2 = "dziennik-regat:v2", K1 = "dziennik-regat:v1";
+var state = { tab:"regaty", progMetric:"pos", regattas:[], trainings:[], activeId:null };
+
+function regStart(reg){ if(reg.date) return reg.date; var ds=reg.races.map(function(r){return r.date;}).filter(Boolean).sort(); return ds.length?ds[0]:""; }
+function regRangeLabel(reg){ var ds=reg.races.map(function(r){return r.date;}).filter(Boolean).sort(); var start=reg.date||(ds.length?ds[0]:""); var end=ds.length?ds[ds.length-1]:start; if(!start) return ""; if(!end||end===start||end<start) return fmtDate(start); return fmtDate(start)+"–"+fmtDate(end); }
+function sortR(){ state.regattas.sort(function(a,b){return regStart(b).localeCompare(regStart(a));}); }
+function sortT(){ state.trainings.sort(function(a,b){return (b.date||"").localeCompare(a.date||"");}); }
+function load(){
+  try{
+    var raw = localStorage.getItem(K2);
+    if(raw){ var o=JSON.parse(raw); state.regattas=o.regattas||[]; state.trainings=o.trainings||[]; }
+    else { var v1=localStorage.getItem(K1); state.regattas = v1? (JSON.parse(v1)||[]) : []; state.trainings=[]; }
+  }catch(e){ state.regattas=[]; state.trainings=[]; }
+  sortR(); sortT();
+}
+function save(){
+  try{ localStorage.setItem(K2, JSON.stringify({regattas:state.regattas, trainings:state.trainings})); }
+  catch(e){ alert("Nie udało się zapisać danych na tym urządzeniu."); }
+}
+
+// ── helpers ────────────────────────────────────────────────────
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+var DIRS8 = {N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315};
+var PTS16 = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+var WATER = ["Płasko","Mała fala","Średnia fala","Duża fala","Sztorm"];
+var WIND_CATS=[["Słaby",0,8,"#4F9BD6"],["Umiarkowany",8,15,"#2E9E5B"],["Silny",15,22,"#ECA200"],["Bardzo silny",22,999,"#D23B2E"]];
+function windCat(kn){ if(!isNum(kn)) return null; for(var i=0;i<WIND_CATS.length;i++){ if(kn>=WIND_CATS[i][1] && kn<WIND_CATS[i][2]) return WIND_CATS[i]; } return WIND_CATS[WIND_CATS.length-1]; }
+function fmtHours(h){ return (Math.round(h*10)/10).toString().replace(".",","); }
+var CODES = [["DNF","nie ukończył"],["DNS","nie wystartował"],["DNC","nie stawił się"],["OCS","falstart — nie wrócił"],["DSQ","dyskwalifikacja"],["RET","wycofał się"],["BFD","czarna flaga (DSQ)"],["UFD","flaga U (DSQ)"]];
+var GROUPS_QUAL=[["Żółta","#ECC200"],["Niebieska","#2D6FD6"],["Czerwona","#D23B2E"],["Zielona","#2E9E5B"]];
+var GROUPS_FINAL=[["Złota","#C79A2E"],["Srebrna","#9AA4AC"],["Brązowa","#A9713B"],["Szmaragdowa","#1F9E77"]];
+function groupSet(isFinal){ return isFinal?GROUPS_FINAL:GROUPS_QUAL; }
+function groupInfo(r){ if(!r.group) return null; var g=groupSet(!!r.final)[r.group-1]; return g?{name:g[0],color:g[1]}:null; }
+function label16(deg){ return PTS16[Math.round(((deg%360)+360)%360/22.5)%16]; }
+function windDeg(o){ if(o.windDeg!=null) return o.windDeg; if(o.windDir!=null && DIRS8[o.windDir]!=null) return DIRS8[o.windDir]; return null; }
+function isNum(n){ return typeof n==="number" && isFinite(n); }
+function esc(s){ return (s==null?"":String(s)).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];}); }
+function fmtDate(iso){ if(!iso) return ""; var p=iso.split("-"); return p[2]+"."+p[1]+"."+p[0]; }
+function fmtDateShort(iso){ if(!iso) return ""; var p=iso.split("-"); return p[2]+"."+p[1]; }
+
+// weather (Open-Meteo, free, no key)
+function weatherURL(lat,lon,date){
+  var t=new Date(); t.setHours(0,0,0,0);
+  var d=new Date(date+"T00:00:00");
+  var diff=Math.round((t-d)/86400000);
+  var params="latitude="+lat+"&longitude="+lon+"&hourly=windspeed_10m,winddirection_10m&windspeed_unit=kn&timezone=auto&start_date="+date+"&end_date="+date;
+  var base=(diff>90)?"https://archive-api.open-meteo.com/v1/archive?":"https://api.open-meteo.com/v1/forecast?";
+  return base+params;
+}
+
+// theme (light/dark/auto)
+var THEME_KEY="dziennik-regat:theme";
+function loadTheme(){ try{ state.theme=localStorage.getItem(THEME_KEY)||"auto"; }catch(e){ state.theme="auto"; } }
+function saveTheme(){ try{ localStorage.setItem(THEME_KEY,state.theme); }catch(e){} }
+function systemDark(){ return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); }
+function applyTheme(){
+  var dark = state.theme==="dark" || (state.theme==="auto" && systemDark());
+  document.documentElement.classList.toggle("dark", dark);
+  var m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content", dark?"#0E1B22":"#0F2A36");
+}
+function today(){ return new Date().toISOString().slice(0,10); }
+
+function fleetForScoring(reg){
+  if(isNum(reg.fleetSize)&&reg.fleetSize>0) return reg.fleetSize;
+  var maxPos=0; reg.races.forEach(function(r){ if(isNum(r.position)&&r.position>maxPos) maxPos=r.position; });
+  return maxPos>0? maxPos : reg.races.length;
+}
+function racePoints(r, reg){
+  if(r.code) return fleetForScoring(reg)+1;
+  if(isNum(r.position)&&r.position>0) return r.position;
+  return null;
+}
+function scoring(reg){
+  var pts = reg.races.map(function(r){return racePoints(r,reg);}).filter(function(p){return p!=null;});
+  var gross = pts.reduce(function(s,x){return s+x;},0);
+  var net=gross, dropped=null;
+  if(pts.length>=4){ var worst=Math.max.apply(null,pts); net=gross-worst; dropped=worst; }
+  return { gross:gross, net:net, dropped:dropped, count:pts.length };
+}
+
+// ── compass drawing ────────────────────────────────────────────
+function faceMarkup(full){
+  var t=[0,90,180,270].map(function(a){var r=(a-90)*Math.PI/180;
+    return '<line x1="'+(50+40*Math.cos(r)).toFixed(1)+'" y1="'+(50+40*Math.sin(r)).toFixed(1)+'" x2="'+(50+46*Math.cos(r)).toFixed(1)+'" y2="'+(50+46*Math.sin(r)).toFixed(1)+'" class="cmp-tick"/>';
+  }).join("");
+  var letters='<text x="50" y="16" class="cmp-n">N</text>';
+  if(full){ letters+='<text x="87" y="55" class="cmp-l">E</text><text x="50" y="94" class="cmp-l">S</text><text x="13" y="55" class="cmp-l">W</text>'; }
+  return '<circle cx="50" cy="50" r="46" class="cmp-ring"/>'+t+letters;
+}
+function needleMarkup(deg){
+  var op = deg==null? ' opacity="0.22"':'';
+  return '<g class="cmp-needle"'+op+' transform="rotate('+(deg==null?0:deg)+' 50 50)">'+
+    '<polygon points="50,13 45,52 55,52" class="cmp-arrow"/>'+
+    '<line x1="50" y1="50" x2="50" y2="85" class="cmp-tail"/></g>'+
+    '<circle cx="50" cy="50" r="3.6" class="cmp-hub"/>';
+}
+function compass(deg,size){
+  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 100 100" class="compass" aria-hidden="true">'+faceMarkup(false)+needleMarkup(deg)+'</svg>';
+}
+// interactive draggable dial
+function mountDial(host, initialDeg, onChange){
+  var deg = (initialDeg==null?null:initialDeg);
+  host.innerHTML = '<div class="dial-wrap">'+
+    '<svg class="dial" viewBox="0 0 100 100">'+faceMarkup(true)+needleMarkup(deg)+'</svg>'+
+    '<div class="dial-label"></div><button type="button" class="dial-clear">wyczyść</button></div>';
+  var svg=host.querySelector(".dial"), needle=host.querySelector(".cmp-needle"), label=host.querySelector(".dial-label");
+  function lbl(){ label.textContent = deg==null? "kierunek nie ustawiony" : ("wiatr z "+label16(deg)+" · "+deg+"°"); }
+  function set(d){
+    deg=d;
+    if(d==null){ needle.setAttribute("opacity","0.22"); needle.setAttribute("transform","rotate(0 50 50)"); }
+    else { needle.setAttribute("opacity","1"); needle.setAttribute("transform","rotate("+d+" 50 50)"); }
+    lbl(); onChange(deg);
+  }
+  function fromE(e){
+    var r=svg.getBoundingClientRect(), dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
+    if(dx*dx+dy*dy<9) return;
+    var b=(Math.atan2(dy,dx)*180/Math.PI+90+360)%360;
+    set(Math.round(b/5)*5%360);
+  }
+  var drag=false;
+  svg.addEventListener("pointerdown", function(e){ drag=true; try{svg.setPointerCapture(e.pointerId);}catch(_){} fromE(e); e.preventDefault(); });
+  svg.addEventListener("pointermove", function(e){ if(drag){ fromE(e); e.preventDefault(); } });
+  svg.addEventListener("pointerup", function(){ drag=false; });
+  svg.addEventListener("pointercancel", function(){ drag=false; });
+  host.querySelector(".dial-clear").addEventListener("click", function(){ set(null); });
+  lbl();
+  return { get:function(){return deg;}, set:set };
+}
+
+// ── data ops ───────────────────────────────────────────────────
+function activeReg(){ for(var i=0;i<state.regattas.length;i++) if(state.regattas[i].id===state.activeId) return state.regattas[i]; return null; }
+function upsertReg(reg){
+  var i=state.regattas.map(function(r){return r.id;}).indexOf(reg.id);
+  if(i===-1) state.regattas.unshift(reg); else state.regattas[i]=reg;
+  sortR(); save();
+}
+function upsertTrain(t){
+  var i=state.trainings.map(function(x){return x.id;}).indexOf(t.id);
+  if(i===-1) state.trainings.unshift(t); else state.trainings[i]=t;
+  sortT(); save();
+}
+
+// ── regatta list view ──────────────────────────────────────────
+function viewHome(){
+  if(state.regattas.length===0){
+    return '<div class="empty empty-home">'+compass(45,64)+
+      '<p class="empty-t">Pusty dziennik</p>'+
+      '<p class="empty-s">Dodaj pierwsze regaty, żeby zacząć notować wyścigi, wiatr i wyniki.</p>'+
+      '<button class="btn btn-primary" data-action="new-reg">+ Nowe regaty</button></div>';
+  }
+  var cards=state.regattas.map(function(reg){
+    var s=scoring(reg);
+    var rungs=reg.races.slice(0,8).map(function(r){
+      if(r.code) return '<span class="rung mono rung-code">'+r.code+'</span>';
+      var pod=(r.position>=1&&r.position<=3)?" rung-podium":"";
+      return '<span class="rung mono'+pod+'">'+(isNum(r.position)?r.position:"–")+'</span>';
+    }).join("");
+    if(reg.races.length>8) rungs+='<span class="rung more">+'+(reg.races.length-8)+'</span>';
+    if(reg.races.length===0) rungs='<span class="rung empty-rung">brak wyścigów</span>';
+    var meta=esc(reg.location||"—")+(regStart(reg)?" · "+fmtDate(regStart(reg)):"")+(reg.boatClass?" · "+esc(reg.boatClass):"")+
+      (reg.fleetSize?" · "+reg.fleetSize+" łódek":"")+(isNum(reg.finalPlace)?" · miejsce "+reg.finalPlace:"")+(isNum(reg.lat)?' <span class="card-pin">· ◎</span>':"");
+    return '<button class="card" data-action="open" data-id="'+reg.id+'"><div class="card-body">'+
+      '<h3 class="card-name">'+esc(reg.name)+'</h3><p class="card-meta">'+meta+'</p>'+
+      '<div class="ladder">'+rungs+'</div></div>'+
+      '<div class="card-score"><span class="card-pts mono">'+(s.count?s.net:"–")+'</span><span class="card-pts-lab">pkt</span></div></button>';
+  }).join("");
+  return '<div class="view"><div class="list-head"><span class="list-title">Twoje regaty</span>'+
+    '<span class="list-count mono">'+state.regattas.length+'</span></div><div class="cards">'+cards+'</div></div>';
+}
+
+// ── regatta detail ─────────────────────────────────────────────
+function viewDetail(reg){
+  var s=scoring(reg);
+  var dLabel=regRangeLabel(reg);
+  var meta=(reg.location?'<span>'+esc(reg.location)+'</span>':"")+
+    (reg.location&&dLabel?'<i class="dot"></i>':"")+
+    (dLabel?'<span>'+dLabel+'</span>':"")+
+    (reg.boatClass?'<i class="dot"></i><span>'+esc(reg.boatClass)+'</span>':"")+
+    (reg.fleetSize?'<i class="dot"></i><span>'+reg.fleetSize+' łódek</span>':"")+
+    (reg.groups&&reg.groups>1?'<i class="dot"></i><span>'+reg.groups+' grup</span>':"");
+  var gps=(isNum(reg.lat)&&isNum(reg.lon))?
+    '<a class="gps-link" href="https://maps.google.com/?q='+reg.lat+','+reg.lon+'" target="_blank" rel="noopener noreferrer">'+
+    '<span class="gps-pin">◎</span><span class="mono">'+reg.lat.toFixed(4)+', '+reg.lon.toFixed(4)+'</span>'+
+    '<span class="gps-open">otwórz w mapach ↗</span></a>':"";
+  var sub='<span>'+s.count+' '+(s.count===1?"wyścig":"wyścigów")+'</span>'+
+    (s.dropped!=null?'<span class="drop">odrzut: '+s.dropped+' pkt</span>':(s.count>0?'<span>suma: '+s.gross+'</span>':''));
+  var quals=reg.races.filter(function(r){return !r.final;});
+  var finals=reg.races.filter(function(r){return r.final;});
+  var races;
+  if(reg.races.length===0){
+    races='<div class="empty"><p class="empty-t">Jeszcze żadnego wyścigu</p><p class="empty-s">Zapisz pierwszy start tych regat.</p></div>';
+  } else if(finals.length===0){
+    races=quals.map(function(r,i){return raceCard(r,"Wyścig "+(i+1),reg.fleetSize,reg.groups);}).join("");
+  } else {
+    races='';
+    if(quals.length) races+='<div class="race-sec">Eliminacje</div>'+quals.map(function(r,i){return raceCard(r,"Wyścig "+(i+1),reg.fleetSize,reg.groups);}).join("");
+    races+='<div class="race-sec">Finały</div>'+finals.map(function(r,i){return raceCard(r,"Finał "+(i+1),reg.fleetSize,reg.groups);}).join("");
+  }
+  var fin = isNum(reg.finalPlace)
+    ? '<button class="final-row" data-action="final"><span class="final-lab">Miejsce końcowe</span><span class="final-val mono">'+reg.finalPlace+(reg.fleetSize?' <i>z '+reg.fleetSize+'</i>':'')+'</span><span class="final-edit">zmień</span></button>'
+    : '<button class="final-add" data-action="final">+ Wpisz miejsce końcowe (po regatach)</button>';
+  return '<div class="view"><div class="detail-head"><button class="back" data-action="back">← Wstecz</button>'+
+    '<button class="link-btn" data-action="edit-reg">Edytuj</button></div>'+
+    '<div class="detail-hero"><h1 class="d-name">'+esc(reg.name)+'</h1><p class="d-meta">'+meta+'</p>'+gps+fin+
+    '<div class="score"><div class="score-cell"><span class="score-num mono">'+(s.count?s.net:"—")+'</span>'+
+    '<span class="score-lab">pkt '+(s.dropped?"netto":"")+'</span></div><div class="score-sub">'+sub+'</div></div></div>'+
+    '<div class="races">'+races+'</div>'+
+    '<button class="btn btn-primary btn-block sticky-add" data-action="new-race">+ Dodaj wyścig</button></div>';
+}
+function raceCard(r,label,fleet,groups){
+  var deg=windDeg(r);
+  var posBox;
+  if(r.code){
+    posBox='<div class="pos pos-code"><span class="pos-code-txt mono">'+r.code+'</span><span class="pos-cap">kara</span></div>';
+  } else {
+    var pod=(r.position>=1&&r.position<=3)?" pos-podium":"";
+    posBox='<div class="pos'+pod+'"><span class="pos-num mono">'+(isNum(r.position)?r.position:"—")+'</span><span class="pos-cap">'+(fleet?"z "+fleet:"miejsce")+'</span></div>';
+  }
+  var wind=(isNum(r.windKnots)||deg!=null)?
+    '<div class="race-wind">'+(deg!=null?compass(deg,44):"")+
+    '<div class="wind-read"><span class="wind-kn mono">'+(isNum(r.windKnots)?r.windKnots:"—")+'<i>kn</i></span>'+
+    (deg!=null?'<span class="wind-dir">wiatr z '+label16(deg)+'</span>':"")+'</div></div>':"";
+  var foot=(r.water||r.notes)?
+    '<div class="race-foot">'+(r.water?'<span class="tag">'+esc(r.water)+'</span>':"")+(r.notes?'<p class="race-notes">'+esc(r.notes)+'</p>':"")+'</div>':"";
+  var gi=groupInfo(r);
+  var grp = gi? '<span class="rbadge"><span class="gsw" style="background:'+gi.color+'"></span>'+gi.name+'</span>' : "";
+  var mult = (!r.final && groups>1) ? '<span class="rbadge mult" title="wynik z grupy — oznaczenie ×liczba grup (punkty liczone bez mnożenia)">×'+groups+'</span>' : "";
+  return '<div class="race"><div class="race-top">'+
+    '<span class="race-left"><span class="race-no">'+label+'</span>'+grp+mult+(r.date?'<span class="race-date mono">'+fmtDate(r.date)+'</span>':"")+'</span>'+
+    '<span class="race-actions"><button class="del edit" data-action="edit-race" data-id="'+r.id+'">Edytuj</button>'+
+    '<button class="del" data-action="del-race" data-id="'+r.id+'">Usuń</button></span></div>'+
+    '<div class="race-main">'+posBox+wind+'</div>'+foot+'</div>';
+}
+
+// ── trainings view ─────────────────────────────────────────────
+function viewTrainings(){
+  if(state.trainings.length===0){
+    return '<div class="empty empty-home">'+compass(200,64)+
+      '<p class="empty-t">Brak notatek z treningów</p>'+
+      '<p class="empty-s">Zapisz pierwszy trening — godziny na wodzie, wiatr i wnioski na przyszłość.</p>'+
+      '<button class="btn btn-primary" data-action="new-train">+ Nowy trening</button></div>';
+  }
+  var cards=state.trainings.map(function(t){ return trainCard(t); }).join("");
+  return '<div class="view"><div class="list-head"><span class="list-title">Notatki z treningów</span>'+
+    '<span class="list-count mono">'+state.trainings.length+'</span></div>'+trainStats()+'<div class="cards">'+cards+'</div></div>';
+}
+function trainStats(){
+  var total=0, sessions=0, noWind=0, hrsB=WIND_CATS.map(function(){return 0;}), cntB=WIND_CATS.map(function(){return 0;});
+  state.trainings.forEach(function(t){
+    if(!isNum(t.hours)||t.hours<=0) return;
+    total+=t.hours; sessions+=1;
+    var wc=windCat(t.windKnots);
+    if(wc){ var i=WIND_CATS.indexOf(wc); hrsB[i]+=t.hours; cntB[i]+=1; } else noWind+=t.hours;
+  });
+  if(total<=0) return '<div class="wxstats"><div class="wxstats-empty">Dodaj „Godziny na wodzie" i wiatr w treningach, aby zobaczyć rozkład wypływanych godzin.</div></div>';
+  var max=Math.max.apply(null,hrsB.concat([0.001])), avgLen=total/sessions;
+  var bars=WIND_CATS.map(function(c,i){
+    var h=hrsB[i], pct=Math.round(h/max*100);
+    return '<div class="wxbar-row"><span class="wxbar-name"><span class="gsw" style="background:'+c[3]+'"></span>'+c[0]+'</span>'+
+      '<div class="wxbar-track"><div class="wxbar-fill" style="width:'+pct+'%;background:'+c[3]+'"></div></div>'+
+      '<span class="wxbar-val mono">'+fmtHours(h)+' h'+(cntB[i]?'<span class="wxbar-sub"> · '+cntB[i]+'×</span>':'')+'</span></div>';
+  }).join("");
+  return '<div class="wxstats"><div class="wxstats-head"><span class="wxstats-total mono">'+fmtHours(total)+'</span>'+
+    '<span class="wxstats-lab">godzin na wodzie</span></div>'+
+    '<div class="wxstats-sub">'+sessions+' '+(sessions===1?"trening":"treningów")+' • śr. '+fmtHours(avgLen)+' h / trening</div>'+
+    '<div class="wxbars">'+bars+'</div>'+
+    (noWind>0?'<div class="wxstats-note">+ '+fmtHours(noWind)+' h bez zapisanej siły wiatru</div>':'')+'</div>';
+}
+function trainCard(t){
+  var deg=windDeg(t), wc=windCat(t.windKnots);
+  var w=(isNum(t.windKnots)||deg!=null)?
+    '<span class="t-wind mono">'+(isNum(t.windKnots)?t.windKnots+" kn":"")+(deg!=null?(isNum(t.windKnots)?" · ":"")+"z "+label16(deg):"")+'</span>':"";
+  var hrs=isNum(t.hours)?'<span class="t-wind mono">'+fmtHours(t.hours)+' h</span>':"";
+  var cat=wc?'<span class="rbadge"><span class="gsw" style="background:'+wc[3]+'"></span>'+wc[0]+'</span>':"";
+  var foot=(w||hrs||cat||t.water)?'<div class="t-foot">'+hrs+w+cat+(t.water?'<span class="tag">'+esc(t.water)+'</span>':"")+'</div>':"";
+  var notes=t.notes?'<p class="t-notes">'+esc(t.notes)+'</p>':'<p class="t-notes">— bez notatki —</p>';
+  return '<button class="card t-card" data-action="open-train" data-id="'+t.id+'"><div class="card-body">'+
+    '<div class="t-top"><span class="t-date mono">'+(t.date?fmtDate(t.date):"—")+'</span>'+(t.location?'<span class="t-loc">'+esc(t.location)+'</span>':"")+'</div>'+
+    notes+foot+'</div></button>';
+}
+
+// ── progres (chart) ────────────────────────────────────────────
+function progData(){
+  return state.regattas
+    .filter(function(r){ return (isNum(r.finalPlace)&&r.finalPlace>0) || r.races.some(function(x){return isNum(x.position)&&x.position>0;}); })
+    .slice()
+    .sort(function(a,b){ return regStart(a).localeCompare(regStart(b)); })
+    .map(function(r){
+      var pos=r.races.filter(function(x){return isNum(x.position)&&x.position>0;}).map(function(x){return x.position;});
+      var isFinal=isNum(r.finalPlace)&&r.finalPlace>0;
+      var place=isFinal? r.finalPlace : (pos.length? pos.reduce(function(s,x){return s+x;},0)/pos.length : null);
+      return { id:r.id, name:r.name, date:regStart(r), fleet:(r.fleetSize||null),
+        place:place, isFinal:isFinal, bestRace:pos.length?Math.min.apply(null,pos):null, races:r.races.length };
+    })
+    .filter(function(d){ return d.place!=null; });
+}
+function drawChart(data, metric){
+  var W=340,H=210, L=32,R=12,T=18,B=28, iW=W-L-R, iH=H-T-B, pts, ymin, ymax, yTicks;
+  if(metric==="pct"){
+    data=data.filter(function(d){return d.fleet;});
+    if(data.length===0) return '<div class="chart-wrap"><div class="chart-note">Dodaj liczbę łódek w regatach, aby zobaczyć % stawki.</div></div>';
+    pts=data.map(function(d){ return d.place/d.fleet*100; });
+    ymin=0; ymax=100; yTicks=[0,50,100];
+  } else {
+    pts=data.map(function(d){ return d.place; });
+    var maxFleet=0; data.forEach(function(d){ if(d.fleet&&d.fleet>maxFleet) maxFleet=d.fleet; });
+    var maxP=Math.max.apply(null,pts);
+    ymin=1; ymax=maxFleet>0?maxFleet:Math.max(2,maxP+1);
+    if(ymax<maxP) ymax=maxP;
+    yTicks=[1, Math.round((1+ymax)/2), ymax];
+  }
+  function xAt(i){ return data.length===1? L+iW/2 : L+iW*i/(data.length-1); }
+  function yAt(v){ return T + (v-ymin)/(ymax-ymin)*iH; }
+  var grid=yTicks.map(function(tv){
+    var y=yAt(tv);
+    return '<line class="chart-grid" x1="'+L+'" y1="'+y.toFixed(1)+'" x2="'+(W-R)+'" y2="'+y.toFixed(1)+'"/>'+
+      '<text class="chart-ylabel" x="'+(L-6)+'" y="'+(y+3).toFixed(1)+'">'+(metric==="pct"?tv+"%":tv)+'</text>';
+  }).join("");
+  var line = data.length>1 ? '<polyline class="chart-line" points="'+data.map(function(d,i){return xAt(i).toFixed(1)+","+yAt(pts[i]).toFixed(1);}).join(" ")+'"/>' : "";
+  var step=Math.ceil(data.length/6);
+  var dots=data.map(function(d,i){
+    var x=xAt(i), y=yAt(pts[i]);
+    var val=metric==="pct"? Math.round(pts[i])+"%" : (Math.round(pts[i]*10)/10);
+    var xlab=(i%step===0||i===data.length-1)?'<text class="chart-xlabel" x="'+x.toFixed(1)+'" y="'+(H-9)+'">'+fmtDateShort(d.date)+'</text>':'';
+    return '<circle class="chart-dot" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.4"/>'+
+      '<text class="chart-val" x="'+x.toFixed(1)+'" y="'+(y-7).toFixed(1)+'">'+val+'</text>'+xlab;
+  }).join("");
+  var note=metric==="pct"? "góra = czoło stawki (0%) · dół = koniec" : "góra = 1. miejsce · dół = dalsze miejsca";
+  return '<div class="chart-wrap"><svg viewBox="0 0 '+W+' '+H+'" class="chart">'+
+    '<line class="chart-axis" x1="'+L+'" y1="'+T+'" x2="'+L+'" y2="'+(H-B)+'"/>'+
+    grid+line+dots+'</svg><div class="chart-axnote">'+note+'</div></div>';
+}
+function raceWindStats(){
+  var sum=WIND_CATS.map(function(){return 0;}), cnt=WIND_CATS.map(function(){return 0;});
+  state.regattas.forEach(function(reg){
+    reg.races.forEach(function(r){
+      if(r.code) return;
+      if(!isNum(r.position)||r.position<=0) return;
+      var wc=windCat(r.windKnots); if(!wc) return;
+      var i=WIND_CATS.indexOf(wc); sum[i]+=r.position; cnt[i]+=1;
+    });
+  });
+  return {sum:sum, cnt:cnt};
+}
+function raceWindBlock(){
+  var st=raceWindStats();
+  if(!st.cnt.some(function(c){return c>0;})) return '';
+  var maxCnt=Math.max.apply(null, st.cnt.concat([1]));
+  var rows=WIND_CATS.map(function(c,i){
+    if(st.cnt[i]===0) return '';
+    var avg=st.sum[i]/st.cnt[i], pct=Math.round(st.cnt[i]/maxCnt*100);
+    return '<div class="wxbar-row"><span class="wxbar-name"><span class="gsw" style="background:'+c[3]+'"></span>'+c[0]+'</span>'+
+      '<div class="wxbar-track"><div class="wxbar-fill" style="width:'+pct+'%;background:'+c[3]+'"></div></div>'+
+      '<span class="wxbar-val mono">śr. '+(Math.round(avg*10)/10).toString().replace(".",",")+'<span class="wxbar-sub"> · '+st.cnt[i]+' wyś.</span></span></div>';
+  }).join("");
+  return '<div class="wxstats"><div class="wxstats-subhead">Średnie miejsce wg siły wiatru</div><div class="wxbars">'+rows+'</div>'+
+    '<div class="wxstats-note">Słupek = liczba wyścigów w danym wietrze; liczba = średnie miejsce.</div></div>';
+}
+function viewProgres(){
+  var data=progData();
+  if(data.length===0){
+    return '<div class="empty empty-home">'+compass(120,64)+
+      '<p class="empty-t">Brak danych do wykresu</p>'+
+      '<p class="empty-s">Dodaj regaty i zapisz w nich wyścigi (z pozycjami). Regaty pojawią się tu automatycznie; po wpisaniu miejsca końcowego wykres użyje właśnie jego.</p>'+
+      '<button class="btn btn-primary" data-action="new-reg">+ Nowe regaty</button></div>';
+  }
+  var metric=state.progMetric||"pos";
+  var toggle='<div class="seg"><button class="seg-btn'+(metric==="pos"?" seg-on":"")+'" data-action="prog-metric" data-metric="pos">Miejsce</button>'+
+    '<button class="seg-btn'+(metric==="pct"?" seg-on":"")+'" data-action="prog-metric" data-metric="pct">% stawki</button></div>';
+  var chart=drawChart(data.slice(), metric);
+  var rows=data.slice().reverse().map(function(d){
+    var pct=d.fleet?Math.round(d.place/d.fleet*100):null;
+    var placeTxt=Math.round(d.place*10)/10;
+    return '<button class="card" data-action="open" data-id="'+d.id+'"><div class="card-body">'+
+      '<h3 class="card-name">'+esc(d.name)+'</h3>'+
+      '<p class="card-meta">'+(d.date?fmtDate(d.date)+' · ':'')+d.races+' '+(d.races===1?"wyścig":"wyścigów")+(pct!=null?" · czoło "+pct+"%":"")+'</p>'+
+      '<p class="prog-detail">'+(d.isFinal?"miejsce końcowe":"średnia z wyścigów (brak miejsca końcowego)")+(d.bestRace!=null?" · najlepszy wyścig: "+d.bestRace+".":"")+'</p></div>'+
+      '<div class="card-score"><span class="card-pts mono">'+placeTxt+'</span><span class="card-pts-lab">'+(d.fleet?": "+d.fleet:(d.isFinal?"miejsce":"śr.")) +'</span></div></button>';
+  }).join("");
+  return '<div class="view"><div class="list-head"><span class="list-title">Progres regat</span>'+
+    '<span class="list-count mono">'+data.length+'</span></div>'+toggle+chart+raceWindBlock()+'<div class="cards">'+rows+'</div></div>';
+}
+
+// ── render ─────────────────────────────────────────────────────
+var root=document.getElementById("root");
+function render(){
+  var reg=activeReg();
+  var topRight;
+  if(reg) topRight='<button class="btn btn-ghost btn-sm danger" data-action="del-reg" data-id="'+reg.id+'">Usuń regaty</button>';
+  else {
+    var addBtn = state.tab==="treningi"
+      ? '<button class="btn btn-primary btn-sm" data-action="new-train">+ Trening</button>'
+      : '<button class="btn btn-primary btn-sm" data-action="new-reg">+ Regaty</button>';
+    topRight='<div class="top-actions"><button class="icon-btn top-gear" data-action="settings" aria-label="Kopia zapasowa">⚙</button>'+addBtn+'</div>';
+  }
+  var header='<header class="topbar"><div class="brand">'+compass(310,26)+
+    '<div class="brand-txt"><span class="brand-name">Dziennik Regat</span><span class="brand-sub">log żeglarski</span></div></div>'+topRight+'</header>';
+  var main = reg? viewDetail(reg) : (state.tab==="treningi"? viewTrainings() : (state.tab==="progres"? viewProgres() : viewHome()));
+  var tabIcProg='<svg class="tab-svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 14 21 5"></polyline></svg>';
+  var tabs = reg? "" :
+    '<nav class="tabbar">'+
+    '<button class="tab'+(state.tab==="regaty"?" tab-on":"")+'" data-action="tab" data-tab="regaty"><span class="tab-ic">◎</span>Regaty</button>'+
+    '<button class="tab'+(state.tab==="progres"?" tab-on":"")+'" data-action="tab" data-tab="progres">'+tabIcProg+'Progres</button>'+
+    '<button class="tab'+(state.tab==="treningi"?" tab-on":"")+'" data-action="tab" data-tab="treningi"><span class="tab-ic">✎</span>Treningi</button></nav>';
+  root.innerHTML = header + '<main class="stage">'+main+'</main>' + tabs;
+}
+
+// ── delegation ─────────────────────────────────────────────────
+root.addEventListener("click", function(e){
+  var el=e.target.closest("[data-action]"); if(!el) return;
+  var a=el.getAttribute("data-action"), id=el.getAttribute("data-id");
+  if(a==="new-reg") openRegSheet(null);
+  else if(a==="open"){ state.activeId=id; render(); window.scrollTo(0,0); pushNav(); }
+  else if(a==="back"){ state.activeId=null; render(); consumeNav(); }
+  else if(a==="edit-reg") openRegSheet(activeReg());
+  else if(a==="final") openFinalSheet(activeReg());
+  else if(a==="new-race") openRaceSheet(activeReg().races.length+1);
+  else if(a==="edit-race"){ var rg=activeReg(); if(!rg) return; var ix=rg.races.map(function(x){return x.id;}).indexOf(id); if(ix>-1) openRaceSheet(ix+1, rg.races[ix]); }
+  else if(a==="tab"){ state.tab=el.getAttribute("data-tab"); render(); window.scrollTo(0,0); }
+  else if(a==="prog-metric"){ state.progMetric=el.getAttribute("data-metric"); render(); }
+  else if(a==="settings") openSettingsSheet();
+  else if(a==="new-train") openTrainSheet(null);
+  else if(a==="open-train"){ var t=state.trainings.filter(function(x){return x.id===id;})[0]; if(t) openTrainSheet(t); }
+  else if(a==="del-reg"){
+    if(confirm("Usunąć te regaty wraz z wynikami? Tej operacji nie można cofnąć.")){
+      state.regattas=state.regattas.filter(function(r){return r.id!==id;}); save(); state.activeId=null; render(); consumeNav();
+    }
+  }
+  else if(a==="del-race"){
+    var reg=activeReg(); if(!reg) return;
+    if(confirm("Usunąć ten wyścig?")){ reg.races=reg.races.filter(function(r){return r.id!==id;}); save(); render(); }
+  }
+});
+
+// ── sheet infra + history navigation ───────────────────────────
+var current=null, ignorePop=false;
+function pushNav(){ try{ history.pushState({app:1},""); }catch(e){} }
+function consumeNav(){ ignorePop=true; try{ history.back(); }catch(e){ ignorePop=false; } }
+function dismissSheet(){ if(!current) return; window.removeEventListener("keydown",current.onKey); current.el.remove(); current=null; }
+function closeSheet(){ if(current){ dismissSheet(); consumeNav(); } }
+function openSheet(title, bodyHTML){
+  var wasOpen=!!current;
+  if(current) dismissSheet();
+  var scrim=document.createElement("div"); scrim.className="scrim";
+  scrim.innerHTML='<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-grip"></div>'+
+    '<div class="sheet-head"><h2 class="sheet-title">'+esc(title)+'</h2><button class="icon-btn" data-close="1" aria-label="Zamknij">✕</button></div>'+
+    '<div class="sheet-body">'+bodyHTML+'</div></div>';
+  document.body.appendChild(scrim);
+  scrim.addEventListener("click", function(e){ if(e.target===scrim||e.target.getAttribute("data-close")) closeSheet(); });
+  function onKey(e){ if(e.key==="Escape") closeSheet(); }
+  window.addEventListener("keydown", onKey);
+  current={el:scrim, onKey:onKey};
+  if(!wasOpen) pushNav();
+  return scrim.querySelector(".sheet");
+}
+window.addEventListener("popstate", function(){
+  if(ignorePop){ ignorePop=false; return; }
+  if(current){ dismissSheet(); return; }
+  if(state.activeId){ state.activeId=null; render(); }
+});
+
+// ── map picker ─────────────────────────────────────────────────
+function mountMap(sheet, initial, setCoords){
+  var mapEl=sheet.querySelector("#reg-map"), readout=sheet.querySelector("#map-readout");
+  var lat=(initial&&initial.lat!=null)?initial.lat:null, lon=(initial&&initial.lon!=null)?initial.lon:null;
+  var map=null, marker=null;
+  function show(){ readout.textContent=(lat!=null&&lon!=null)?("Wybrano: "+lat.toFixed(4)+", "+lon.toFixed(4)):"Dotknij mapy, aby wskazać akwen"; }
+  function commit(){ setCoords(lat,lon); show(); }
+  function place(la,lo,pan){
+    lat=la; lon=lo;
+    if(map){
+      if(!marker){
+        marker=L.marker([la,lo],{icon:L.divIcon({className:"pin",iconSize:[22,22],iconAnchor:[11,11]}),draggable:true}).addTo(map);
+        marker.on("dragend",function(){ var p=marker.getLatLng(); lat=p.lat; lon=p.lng; commit(); });
+      } else marker.setLatLng([la,lo]);
+      if(pan) map.setView([la,lo], Math.max(map.getZoom(),13));
+    }
+    commit();
+  }
+  show();
+  if(typeof L==="undefined"){
+    mapEl.innerHTML='<div class="map-fallback">Mapa wymaga połączenia z internetem. Użyj przycisku „Moja lokalizacja", aby zapisać pozycję.</div>';
+  } else {
+    var start=(lat!=null&&lon!=null)?[lat,lon]:[52.0,19.2], zoom=(lat!=null)?12:5;
+    map=L.map(mapEl,{zoomControl:true}).setView(start,zoom);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+    if(lat!=null&&lon!=null) place(lat,lon,false);
+    map.on("click",function(e){ place(e.latlng.lat,e.latlng.lng,false); });
+    setTimeout(function(){ map.invalidateSize(); },250);
+  }
+  sheet.querySelector("#map-locate").addEventListener("click",function(){
+    if(!navigator.geolocation){ readout.textContent="Brak dostępu do lokalizacji — wskaż na mapie."; return; }
+    readout.textContent="Pobieram pozycję…";
+    navigator.geolocation.getCurrentPosition(function(p){ place(p.coords.latitude,p.coords.longitude,true); },
+      function(){ readout.textContent="Nie udało się pobrać pozycji — wskaż na mapie."; }, {enableHighAccuracy:true,timeout:10000});
+  });
+  sheet.querySelector("#map-clear").addEventListener("click",function(){
+    lat=null; lon=null; if(marker&&map){ map.removeLayer(marker); marker=null; } commit();
+  });
+}
+
+// ── regatta form ───────────────────────────────────────────────
+function openRegSheet(initial){
+  var body=
+    '<label class="field"><span class="field-label">Nazwa regat</span><input class="input" id="f-name" placeholder="np. Puchar Zatoki"></label>'+
+    '<label class="field"><span class="field-label">Akwen / miejsce</span><input class="input" id="f-loc" placeholder="np. Zatoka Pucka"></label>'+
+    '<div class="row"><label class="field"><span class="field-label">Data (1. dzień)</span><input class="input" id="f-date" type="date"></label>'+
+      '<label class="field"><span class="field-label">Klasa łódki</span><input class="input" id="f-class" placeholder="np. Laser"></label></div>'+
+    '<div class="row"><label class="field"><span class="field-label">Liczba łódek w flocie</span><input class="input mono" id="f-fleet" inputmode="numeric" placeholder="np. 24"></label>'+
+    '<label class="field"><span class="field-label">Liczba grup</span><input class="input mono" id="f-groups" inputmode="numeric" placeholder="1–4"></label></div>'+
+    '<div class="field"><span class="field-label">Akwen na mapie</span>'+
+      '<div id="reg-map" class="reg-map"></div>'+
+      '<div class="map-tools"><button type="button" class="btn btn-ghost btn-sm" id="map-locate">◎ Moja lokalizacja</button>'+
+      '<button type="button" class="link-btn" id="map-clear">Wyczyść</button></div>'+
+      '<span class="geo-hint" id="map-readout"></span></div>'+
+    '<button class="btn btn-primary btn-block" id="f-save">'+(initial?"Zapisz zmiany":"Utwórz regaty")+'</button>';
+  var sheet=openSheet(initial?"Edytuj regaty":"Nowe regaty", body);
+  sheet.querySelector("#f-name").value  = initial?(initial.name||""):"";
+  sheet.querySelector("#f-loc").value   = initial?(initial.location||""):"";
+  sheet.querySelector("#f-date").value  = initial?(initial.date||today()):today();
+  sheet.querySelector("#f-class").value = initial?(initial.boatClass||""):"";
+  sheet.querySelector("#f-fleet").value = (initial&&initial.fleetSize!=null)?String(initial.fleetSize):"";
+  sheet.querySelector("#f-groups").value = (initial&&initial.groups!=null)?String(initial.groups):"";
+  sheet.querySelector("#f-name").focus();
+  var fleet=sheet.querySelector("#f-fleet");
+  fleet.addEventListener("input",function(){ fleet.value=fleet.value.replace(/\D/g,""); });
+  var groups=sheet.querySelector("#f-groups");
+  groups.addEventListener("input",function(){ groups.value=groups.value.replace(/\D/g,""); });
+
+  var chLat=(initial&&initial.lat!=null)?initial.lat:null, chLon=(initial&&initial.lon!=null)?initial.lon:null;
+  mountMap(sheet, initial, function(la,lo){ chLat=la; chLon=lo; });
+
+  sheet.querySelector("#f-save").addEventListener("click",function(){
+    var name=sheet.querySelector("#f-name").value.trim(); if(!name){ sheet.querySelector("#f-name").focus(); return; }
+    var reg = initial? Object.assign({},initial) : {id:uid(),createdAt:Date.now(),races:[]};
+    reg.name=name;
+    reg.location=sheet.querySelector("#f-loc").value.trim();
+    reg.date=sheet.querySelector("#f-date").value;
+    reg.boatClass=sheet.querySelector("#f-class").value.trim();
+    reg.fleetSize= fleet.value===""? null : Number(fleet.value);
+    reg.groups= groups.value===""? null : Math.max(1,Math.min(4,Number(groups.value)));
+    reg.lat=chLat; reg.lon=chLon;
+    upsertReg(reg);
+    if(initial){ render(); closeSheet(); }
+    else { state.activeId=reg.id; dismissSheet(); render(); }
+  });
+}
+
+// ── race form ──────────────────────────────────────────────────
+function openRaceSheet(index, initial){
+  var waterChips=WATER.map(function(w){return '<button type="button" class="chip" data-water="'+w+'">'+w+'</button>';}).join("");
+  var codeChips=CODES.map(function(c){return '<button type="button" class="chip" data-code="'+c[0]+'" title="'+c[1]+'">'+c[0]+'</button>';}).join("");
+  var ng=Math.min((activeReg()&&activeReg().groups)||1, 4);
+  function groupChipsHTML(isFinal){ var set=groupSet(isFinal), o=""; for(var g=1;g<=ng;g++){ var c=set[g-1]||["Grupa "+g,"#888888"]; o+='<button type="button" class="chip grp" data-group="'+g+'"><span class="gsw" style="background:'+c[1]+'"></span>'+c[0]+'</button>'; } return o; }
+  var groupField = ng>1 ? '<div class="field"><span class="field-label">Grupa</span><div class="chips" id="r-group"></div></div>' : '';
+  var body=
+    '<label class="field"><span class="field-label">Data wyścigu</span><input class="input" id="r-date" type="date"></label>'+
+    '<div class="field"><span class="field-label">Rodzaj wyścigu</span><div class="seg" id="r-type">'+
+      '<button type="button" class="seg-btn" data-rtype="qual">Zwykły</button>'+
+      '<button type="button" class="seg-btn" data-rtype="final">Finałowy</button></div></div>'+
+    groupField+
+    '<label class="field"><span class="field-label">Pozycja na mecie</span><input class="input mono" id="r-pos" inputmode="numeric" placeholder="—"></label>'+
+    '<div class="field"><span class="field-label">Kod startu (zamiast miejsca)</span><div class="chips codes" id="r-codes">'+codeChips+'</div>'+
+      '<span class="geo-hint">Kod liczy się jak ostatnie miejsce we flocie + 1 (kara). Wybór kodu wyłącza pole „Pozycja".</span></div>'+
+    '<label class="field"><span class="field-label">Siła wiatru (kn)</span><input class="input mono" id="r-wind" inputmode="decimal" placeholder="np. 12"></label>'+
+    '<div class="field"><button type="button" class="btn btn-ghost btn-block wx-btn" id="r-wx">☁ Pobierz pogodę (GPS + data wyścigu)</button><span class="geo-hint" id="r-wx-hint"></span></div>'+
+    '<div class="field"><span class="field-label">Wiatr z kierunku — przeciągnij wskazówkę</span><div class="dial-host" id="r-dial"></div></div>'+
+    '<div class="field"><span class="field-label">Stan wody</span><div class="chips" id="r-water">'+waterChips+'</div></div>'+
+    '<label class="field"><span class="field-label">Notatki</span><textarea class="input textarea" id="r-notes" rows="3" placeholder="Start, taktyka, sprzęt, wnioski…"></textarea></label>'+
+    '<button class="btn btn-primary btn-block" id="r-save">'+(initial?"Zapisz zmiany":"Zapisz wyścig")+'</button>'+
+    (initial?'<button class="btn del-full" id="r-del">Usuń wyścig</button>':'');
+  var sheet=openSheet(initial?"Edytuj wyścig":"Nowy wyścig", body);
+  var posInp=sheet.querySelector("#r-pos");
+  posInp.value  = (initial&&isNum(initial.position))?String(initial.position):"";
+  sheet.querySelector("#r-date").value = (initial&&initial.date)?initial.date : ((activeReg()&&(activeReg().date||regStart(activeReg())))||today());
+  sheet.querySelector("#r-wind").value = (initial&&isNum(initial.windKnots))?String(initial.windKnots):"";
+  sheet.querySelector("#r-notes").value= initial?(initial.notes||""):"";
+  var chosenWater = initial?(initial.water||null):null;
+  var chosenCode = initial?(initial.code||null):null;
+  Array.prototype.forEach.call(sheet.querySelectorAll("#r-water [data-water]"),function(x){ x.classList.toggle("chip-on", x.getAttribute("data-water")===chosenWater); });
+  function paintCodes(){ Array.prototype.forEach.call(sheet.querySelectorAll("#r-codes [data-code]"),function(x){ x.classList.toggle("chip-on", x.getAttribute("data-code")===chosenCode); }); }
+  function refreshPos(){ if(chosenCode){ posInp.value=""; posInp.setAttribute("disabled","disabled"); posInp.classList.add("input-off"); } else { posInp.removeAttribute("disabled"); posInp.classList.remove("input-off"); } }
+  paintCodes(); refreshPos();
+  var chosenType = initial?(initial.final?"final":"qual"):"qual";
+  var chosenGroup = initial?(initial.group||null):null;
+  function paintType(){ Array.prototype.forEach.call(sheet.querySelectorAll("#r-type [data-rtype]"),function(x){ x.classList.toggle("seg-on", x.getAttribute("data-rtype")===chosenType); }); }
+  function paintGroup(){ Array.prototype.forEach.call(sheet.querySelectorAll("#r-group [data-group]"),function(x){ x.classList.toggle("chip-on", Number(x.getAttribute("data-group"))===chosenGroup); }); }
+  paintType(); paintGroup();
+  var grpFill=sheet.querySelector("#r-group"); if(grpFill){ grpFill.innerHTML=groupChipsHTML(chosenType==="final"); paintGroup(); }
+  var dial=mountDial(sheet.querySelector("#r-dial"), initial?windDeg(initial):null, function(){});
+  sheet.querySelector("#r-wx").addEventListener("click",function(){
+    var reg=activeReg(), hint=sheet.querySelector("#r-wx-hint");
+    if(!reg||!isNum(reg.lat)||!isNum(reg.lon)){ hint.textContent="Najpierw dodaj lokalizację na mapie w regatach (Edytuj)."; return; }
+    var rdate=sheet.querySelector("#r-date").value || reg.date;
+    if(!rdate){ hint.textContent="Ustaw datę wyścigu."; return; }
+    hint.textContent="Pobieram pogodę…";
+    fetch(weatherURL(reg.lat,reg.lon,rdate)).then(function(res){return res.json();}).then(function(j){
+      var H=j&&j.hourly; if(!H||!H.time||!H.time.length) throw 0;
+      var spd=[], dirs=[];
+      for(var i=0;i<H.time.length;i++){ var hr=parseInt(H.time[i].slice(11,13),10);
+        if(hr>=10&&hr<=17){ if(H.windspeed_10m&&H.windspeed_10m[i]!=null) spd.push(H.windspeed_10m[i]); if(H.winddirection_10m&&H.winddirection_10m[i]!=null) dirs.push(H.winddirection_10m[i]); } }
+      if(!spd.length && H.windspeed_10m){ spd=H.windspeed_10m.filter(function(x){return x!=null;}); dirs=(H.winddirection_10m||[]).filter(function(x){return x!=null;}); }
+      if(!spd.length) throw 0;
+      var avg=spd.reduce(function(s,x){return s+x;},0)/spd.length;
+      var sx=0,sy=0,n=0; dirs.forEach(function(d){var r=d*Math.PI/180; sx+=Math.cos(r); sy+=Math.sin(r); n++;});
+      var dir=n?((Math.atan2(sy,sx)*180/Math.PI)+360)%360:null;
+      sheet.querySelector("#r-wind").value=Math.round(avg);
+      if(dir!=null) dial.set(Math.round(dir/5)*5%360);
+      hint.textContent="Uzupełniono: ~"+Math.round(avg)+" kn"+(dir!=null?" z "+label16(dir):"")+" (średnia z dnia). Możesz poprawić.";
+    }).catch(function(){ hint.textContent="Nie udało się pobrać pogody (brak internetu lub danych dla tej daty)."; });
+  });
+  posInp.addEventListener("input",function(e){ e.target.value=e.target.value.replace(/\D/g,""); });
+  sheet.querySelector("#r-wind").addEventListener("input",function(e){ e.target.value=e.target.value.replace(/[^\d.]/g,""); });
+  sheet.querySelector("#r-water").addEventListener("click",function(e){
+    var b=e.target.closest("[data-water]"); if(!b) return; var w=b.getAttribute("data-water");
+    chosenWater=(chosenWater===w)?null:w;
+    Array.prototype.forEach.call(sheet.querySelectorAll("#r-water [data-water]"),function(x){ x.classList.toggle("chip-on", x.getAttribute("data-water")===chosenWater); });
+  });
+  sheet.querySelector("#r-codes").addEventListener("click",function(e){
+    var b=e.target.closest("[data-code]"); if(!b) return; var c=b.getAttribute("data-code");
+    chosenCode=(chosenCode===c)?null:c; paintCodes(); refreshPos();
+  });
+  sheet.querySelector("#r-type").addEventListener("click",function(e){ var b=e.target.closest("[data-rtype]"); if(!b) return; chosenType=b.getAttribute("data-rtype"); paintType(); var ge=sheet.querySelector("#r-group"); if(ge){ ge.innerHTML=groupChipsHTML(chosenType==="final"); paintGroup(); } });
+  var grpEl=sheet.querySelector("#r-group");
+  if(grpEl) grpEl.addEventListener("click",function(e){ var b=e.target.closest("[data-group]"); if(!b) return; var g=Number(b.getAttribute("data-group")); chosenGroup=(chosenGroup===g)?null:g; paintGroup(); });
+  sheet.querySelector("#r-save").addEventListener("click",function(){
+    var reg=activeReg(); if(!reg) return;
+    var pos=posInp.value, wind=sheet.querySelector("#r-wind").value;
+    var data={ date: sheet.querySelector("#r-date").value||null, position: chosenCode? null : (pos===""?null:Number(pos)), code: chosenCode||null,
+      final: chosenType==="final", group: chosenGroup,
+      windKnots:wind===""?null:Number(wind), windDeg:dial.get(), water:chosenWater, notes:sheet.querySelector("#r-notes").value.trim() };
+    if(initial){
+      var i=reg.races.map(function(x){return x.id;}).indexOf(initial.id);
+      if(i>-1){ reg.races[i]=Object.assign({}, reg.races[i], data); delete reg.races[i].windDir; }
+    } else {
+      reg.races.push(Object.assign({id:uid()}, data));
+    }
+    upsertReg(reg); closeSheet(); render();
+  });
+  if(initial){
+    sheet.querySelector("#r-del").addEventListener("click",function(){
+      if(confirm("Usunąć ten wyścig?")){ var reg=activeReg(); if(!reg) return; reg.races=reg.races.filter(function(x){return x.id!==initial.id;}); upsertReg(reg); closeSheet(); render(); }
+    });
+  }
+}
+
+// ── final place editor ─────────────────────────────────────────
+function openFinalSheet(reg){
+  if(!reg) return;
+  var body=
+    '<label class="field"><span class="field-label">Zajęte miejsce w regatach</span>'+
+      '<input class="input mono" id="fin-place" inputmode="numeric" placeholder="np. 3"></label>'+
+    (reg.fleetSize
+      ? '<span class="geo-hint">Flota: '+reg.fleetSize+' łódek. Wpisz swoje końcowe miejsce w klasyfikacji generalnej.</span>'
+      : '<span class="geo-hint">Wskazówka: uzupełnij też „Liczbę łódek w flocie" w regatach (Edytuj), aby liczyć % stawki.</span>')+
+    '<button class="btn btn-primary btn-block" id="fin-save">Zapisz miejsce</button>'+
+    (isNum(reg.finalPlace)?'<button class="btn del-full" id="fin-clear">Usuń miejsce końcowe</button>':'');
+  var sheet=openSheet("Wynik końcowy regat", body);
+  var inp=sheet.querySelector("#fin-place");
+  inp.value = isNum(reg.finalPlace)?String(reg.finalPlace):"";
+  inp.focus();
+  inp.addEventListener("input",function(){ inp.value=inp.value.replace(/\D/g,""); });
+  sheet.querySelector("#fin-save").addEventListener("click",function(){
+    reg.finalPlace = inp.value===""? null : Number(inp.value);
+    upsertReg(reg); closeSheet(); render();
+  });
+  if(isNum(reg.finalPlace)){
+    sheet.querySelector("#fin-clear").addEventListener("click",function(){
+      reg.finalPlace=null; upsertReg(reg); closeSheet(); render();
+    });
+  }
+}
+
+// ── training form ──────────────────────────────────────────────
+function openTrainSheet(initial){
+  var waterChips=WATER.map(function(w){return '<button type="button" class="chip" data-water="'+w+'">'+w+'</button>';}).join("");
+  var body=
+    '<div class="row"><label class="field"><span class="field-label">Data</span><input class="input" id="t-date" type="date"></label>'+
+      '<label class="field"><span class="field-label">Miejsce</span><input class="input" id="t-loc" placeholder="np. Zalew"></label></div>'+
+    '<div class="row"><label class="field"><span class="field-label">Siła wiatru (kn)</span><input class="input mono" id="t-wind" inputmode="decimal" placeholder="np. 10"></label>'+
+      '<label class="field"><span class="field-label">Godziny na wodzie</span><input class="input mono" id="t-hours" inputmode="decimal" placeholder="np. 2,5"></label></div>'+
+    '<div class="field"><span class="field-label">Wiatr z kierunku — przeciągnij wskazówkę</span><div class="dial-host" id="t-dial"></div></div>'+
+    '<div class="field"><span class="field-label">Stan wody</span><div class="chips" id="t-water">'+waterChips+'</div></div>'+
+    '<label class="field"><span class="field-label">Notatki z treningu</span><textarea class="input textarea" id="t-notes" rows="4" placeholder="Nad czym pracowałeś, co wyszło, wnioski…"></textarea></label>'+
+    '<button class="btn btn-primary btn-block" id="t-save">'+(initial?"Zapisz zmiany":"Zapisz trening")+'</button>'+
+    (initial?'<button class="btn del-full" id="t-del">Usuń trening</button>':"");
+  var sheet=openSheet(initial?"Trening":"Nowy trening", body);
+  sheet.querySelector("#t-date").value = initial?(initial.date||today()):today();
+  sheet.querySelector("#t-loc").value  = initial?(initial.location||""):"";
+  sheet.querySelector("#t-wind").value = (initial&&initial.windKnots!=null)?String(initial.windKnots):"";
+  sheet.querySelector("#t-hours").value = (initial&&initial.hours!=null)?String(initial.hours).replace(".",","):"";
+  sheet.querySelector("#t-notes").value= initial?(initial.notes||""):"";
+  sheet.querySelector("#t-wind").addEventListener("input",function(e){ e.target.value=e.target.value.replace(/[^\d.]/g,""); });
+  sheet.querySelector("#t-hours").addEventListener("input",function(e){ e.target.value=e.target.value.replace(/[^\d.,]/g,""); });
+  var chosenWater=initial?(initial.water||null):null;
+  Array.prototype.forEach.call(sheet.querySelectorAll("#t-water [data-water]"),function(x){ x.classList.toggle("chip-on", x.getAttribute("data-water")===chosenWater); });
+  sheet.querySelector("#t-water").addEventListener("click",function(e){
+    var b=e.target.closest("[data-water]"); if(!b) return; var w=b.getAttribute("data-water");
+    chosenWater=(chosenWater===w)?null:w;
+    Array.prototype.forEach.call(sheet.querySelectorAll("#t-water [data-water]"),function(x){ x.classList.toggle("chip-on", x.getAttribute("data-water")===chosenWater); });
+  });
+  var dial=mountDial(sheet.querySelector("#t-dial"), initial?windDeg(initial):null, function(){});
+  sheet.querySelector("#t-save").addEventListener("click",function(){
+    var t = initial? Object.assign({},initial) : {id:uid(),createdAt:Date.now()};
+    t.date=sheet.querySelector("#t-date").value;
+    t.location=sheet.querySelector("#t-loc").value.trim();
+    var wind=sheet.querySelector("#t-wind").value; t.windKnots= wind===""?null:Number(wind);
+    var hrs=sheet.querySelector("#t-hours").value.replace(",","."); t.hours= hrs===""?null:Number(hrs);
+    t.windDeg=dial.get(); if("windDir" in t) delete t.windDir;
+    t.water=chosenWater; t.notes=sheet.querySelector("#t-notes").value.trim();
+    upsertTrain(t); closeSheet(); render();
+  });
+  if(initial){
+    sheet.querySelector("#t-del").addEventListener("click",function(){
+      if(confirm("Usunąć ten trening?")){ state.trainings=state.trainings.filter(function(x){return x.id!==initial.id;}); save(); closeSheet(); render(); }
+    });
+  }
+}
+
+// ── backup (export / import) ───────────────────────────────────
+function exportData(){
+  var payload={ app:"dziennik-regat", version:2, exportedAt:new Date().toISOString(), regattas:state.regattas, trainings:state.trainings };
+  var blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+  var url=URL.createObjectURL(blob), a=document.createElement("a");
+  a.href=url; a.download="dziennik-regat-"+new Date().toISOString().slice(0,10)+".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); },1500);
+}
+function importData(file){
+  var reader=new FileReader();
+  reader.onload=function(){
+    try{
+      var data=JSON.parse(reader.result);
+      var regs=data.regattas||[], trs=data.trainings||[];
+      if(!Array.isArray(regs)||!Array.isArray(trs)) throw new Error("format");
+      regs.forEach(function(r){ if(!r||!r.id) return; var i=state.regattas.map(function(x){return x.id;}).indexOf(r.id); if(i===-1) state.regattas.push(r); else state.regattas[i]=r; });
+      trs.forEach(function(t){ if(!t||!t.id) return; var i=state.trainings.map(function(x){return x.id;}).indexOf(t.id); if(i===-1) state.trainings.push(t); else state.trainings[i]=t; });
+      sortR(); sortT(); save(); closeSheet(); render();
+      alert("Wczytano kopię: "+regs.length+" regat, "+trs.length+" treningów.");
+    }catch(e){ alert("Nie udało się wczytać pliku — upewnij się, że to plik kopii (.json) z tej aplikacji."); }
+  };
+  reader.readAsText(file);
+}
+function openSettingsSheet(){
+  var body=
+    '<div class="field"><span class="field-label">Motyw</span><div class="seg" id="s-theme">'+
+      '<button class="seg-btn" data-theme="light">Jasny</button>'+
+      '<button class="seg-btn" data-theme="dark">Ciemny</button>'+
+      '<button class="seg-btn" data-theme="auto">Auto</button></div></div>'+
+    '<div class="field"><span class="field-label">Kopia zapasowa</span>'+
+    '<p class="settings-info">Dane zapisują się tylko w tej aplikacji na tym telefonie. Rób kopię, żeby ich nie stracić i móc przenieść na inny telefon.</p>'+
+    '<div class="settings-stat mono">'+state.regattas.length+' regat · '+state.trainings.length+' treningów</div>'+
+    '<button class="btn btn-primary btn-block" id="s-export">Eksportuj kopię (plik .json)</button>'+
+    '<button class="btn btn-ghost btn-block" id="s-import">Wczytaj kopię z pliku…</button>'+
+    '<input type="file" id="s-file" accept="application/json,.json" style="display:none">'+
+    '<span class="geo-hint">Wczytanie dodaje i aktualizuje wpisy z pliku — nie kasuje obecnych.</span></div>';
+  var sheet=openSheet("Ustawienia", body);
+  function paintTheme(){ Array.prototype.forEach.call(sheet.querySelectorAll("#s-theme [data-theme]"),function(x){ x.classList.toggle("seg-on", x.getAttribute("data-theme")===state.theme); }); }
+  paintTheme();
+  sheet.querySelector("#s-theme").addEventListener("click",function(e){
+    var b=e.target.closest("[data-theme]"); if(!b) return;
+    state.theme=b.getAttribute("data-theme"); saveTheme(); applyTheme(); paintTheme();
+  });
+  sheet.querySelector("#s-export").addEventListener("click", exportData);
+  var fileInput=sheet.querySelector("#s-file");
+  sheet.querySelector("#s-import").addEventListener("click", function(){ fileInput.click(); });
+  fileInput.addEventListener("change", function(){ if(fileInput.files&&fileInput.files[0]) importData(fileInput.files[0]); });
+}
+
+// ── boot ───────────────────────────────────────────────────────
+load(); loadTheme(); applyTheme(); render();
+try{ if(window.matchMedia){ window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function(){ if(state.theme==="auto") applyTheme(); }); } }catch(e){}
+})();
+</script>
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('./service-worker.js').catch(function(){}); });
+}
+</script>
+</body>
+</html>
