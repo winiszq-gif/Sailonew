@@ -1,5 +1,5 @@
 // Dziennik Regat — service worker (offline app shell)
-const CACHE = "dziennik-regat-v3";
+const CACHE = "dziennik-regat-v6";
 const ASSETS = [
   "./",
   "./index.html",
